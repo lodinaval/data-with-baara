@@ -145,7 +145,7 @@ SELECT
 FROM orders
 ```
 
-# Date & Time Functions
+## Date & Time Functions
 
 __Date:__ 2025-08-20 _yyyy-MM-dd_\
 __Time:__ 18:55:45 _HH:mm:SS_\
@@ -171,7 +171,7 @@ __EU Standard:__ 20-08-2025 _dd-MM-yyyy_
 | DATEDIFF(part, start_date, end_date) | Finds the diff of part between start_date and end_date |
 | ISDATE(value) | Validates if value is date/datetime type |
 
-## Part Extraction
+### Part Extraction
 
 ### DAY(), MONTH(), YEAR()
 
@@ -220,7 +220,7 @@ SELECT
     EOMONTH(date) -- 2026-12-31
 ```
 
-## Format & Casting
+### Format & Casting
 __Formatting__ - changing the format of a value from one to another\
 __Casting__ - changing the data type of a value from one to another
 
@@ -285,7 +285,7 @@ SELECT
     DATEDIFF(year, order_date, current_date) -- 2
 ```
 
-## Validation
+### Validation
 
 ### ISDATE()
 Checks if value is a date/datetime type. Returns 1 if yes, 0 if no.
@@ -308,10 +308,16 @@ __Note: NULL != 0 or NULL != ''__
 | :--- | ---: |
 | ISNULL(value, replacement_value) | Replaces null with value |
 | COALESCE(value1, value2, value3, ...) | Return the first non null-value from a list |
-| NULLIF() | Returns the month from date |
+| NULLIF(value1, value2) | Compares two conditions, if true: NULL, else: first value |
+| IS NULL | Returns TRUE if value is NULL, else FALSE|
+| IS NOT NULL | Returns TRUE if value is NOT NULL, else FALSE|
 
-![alt text](isnullvscoalesce.png)
-
+#### ISNULL VS COALESCE
+| ISNULL | COALESCE |
+| :--- | ---: |
+| Limited to two values | Unlimited |
+| Fast | Slow |
+| Diff. names in diff. databases | Available in all databases |
 ### ISNULL()
 Replaces NULL value with replacement value
 ```
@@ -329,4 +335,64 @@ In this example:
 ```
 SELECT
     COALESCE(shipping_address, billing_address, "N/A")
+```
+
+### NULLIF()
+Compare two expressions: 
+* If TRUE, it returns NULL
+* If FALSE, it returns first_value
+```
+SELECT
+    NULLIF(shipping_address, 'N/A'),
+    NULLIF(shipping_address, billing_address)
+```
+
+### IS NULL
+If value is NULL, return TRUE. If value is NOT NULL, return FALSE.
+```
+SELECT
+    price IS NULL
+```
+### IS NOT NULL
+If value is NOT NULL, return TRUE. If value is NULL, return FALSE.
+```
+SELECT
+    price IS NOT NULL
+```
+
+### NULL vs. Empty String vs. Blank Space
+| | NULL | Empty String | Blank Space |
+| :--- | :---: | :---: | ---: |
+| Representation | NULL | '' | ' ' |
+| Meaning | Unknown | Known, empty value | Known, space value |
+| Data Type | Special Marker | String(0) | String(1) or more |
+| Storage | Very minimal | Occupies memory | Occupies memory (each space) |
+| Performance | Best | Fast | Slow |
+| Comparison | IS NULL | ='' | =' '
+
+### Data Policies
+1. Only use NULLS and empty strings, but avoid blank spaces.
+2. Only use NULLS and avoid empty strings/blank spaces.
+3. Use 'unknown' and avoid nulls, empty strings, & blank spaces
+
+## CASE Statement
+Evaluates a series of conditions and returns a value when a condition is met. IF ELSE in programming
+
+Full Format:
+```
+CASE 
+    WHEN condition1 THEN result1
+    WHEN condition1 OR condition2 THEN result2
+    ...
+    ELSE result3
+END
+```
+Quick Format:
+```
+CASE country
+    WHEN 'France' THEN 'FR'
+    WHEN 'India' THEN 'IN'
+    WHEN 'Italy' THEN 'IT'
+    ELSE 'n/a'
+END
 ```
