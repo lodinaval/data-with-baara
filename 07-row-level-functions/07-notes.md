@@ -115,18 +115,20 @@ FROM customers
 
 ### ROUND
 __INPUT:__\
-num = 3.5164\
+num = 123.5164\
 __OUTPUT:__\
 rounded_3 = 3.516\
 rounded_2 = 3.52\
 rounded_1 = 3.5\
-rounded_0 = 4
+rounded_0 = 4\
+rounded_hundreds = 100
 ```
 SELECT
     ROUND(num, 3) AS rounded_3,
-    ROUND(num, 3) AS rounded_2,
-    ROUND(num, 3) AS rounded_1,
-    ROUND(num, 3) AS rounded_0,
+    ROUND(num, 2) AS rounded_2,
+    ROUND(num, 1) AS rounded_1,
+    ROUND(num, 0) AS rounded_0,
+    ROUND(num, -2) AS rounded_hundreds
 FROM orders
 ```
 

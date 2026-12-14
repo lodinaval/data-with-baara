@@ -419,14 +419,20 @@ SELECT
   )
 
 -- =============================================================================
--- MODULE 08 | NUMBER FUNCTIONS | no table, MyDatabase for 08.2    time: ___
+-- MODULE 08 | NUMBER FUNCTIONS | no table, MyDatabase for 08.2    time: 5
 -- =============================================================================
 
 -- 08.1 [C] Round 1234.5678 to 2 decimals, to 0 decimals, and to the nearest hundred.
-
-
+SELECT
+  ROUND(1234.5678, 2) AS round_2_decimals,
+  ROUND(1234.5678, 0) AS round_0_decimals,
+  ROUND(1234.5678, -2) AS round_nearest_hundred
 -- 08.2 [C] Each order's sales and how far it is from 30, always as a positive number.
-
+USE MyDatabase
+SELECT
+  Sales AS Sales,
+  ABS(Sales - 30) AS distance_from_30
+FROM orders
 
 
 -- =============================================================================
@@ -435,38 +441,84 @@ SELECT
 
 -- 09.1 [C] For each order: OrderID, OrderDate, year, month number, month name,
 --          weekday name, quarter.
-
+  USE SalesDB
+  SELECT
+    OrderID,
+    OrderDate,
+    DATEPART(YEAR, OrderDate) AS year,
+    DATEPART(MONTH, OrderDate) AS month_number,
+    DATENAME(MONTH, OrderDate) AS month_name,
+    DATENAME(WEEKDAY, OrderDate) AS weekday_name,
+    DATEPART(QUARTER, OrderDate) AS quarter
+  FROM Sales.Orders
 
 -- 09.2 [C] For each order, the number of days between ordering and shipping.
 --          Then, in a second query, the average shipping days per order month.
+SELECT
+  OrderID,
+  OrderDate,
+  ShipDate,
+  DATEDIFF(DAY, OrderDate, ShipDate) AS days_between_orderring_and_shipping
+FROM Sales.Orders
 
+SELECT
+  DATEPART(MONTH, OrderDate) AS month,
+  AVG(DATEPART(DAY, OrderDate)) AS avg_orders_per_month
+FROM Sales.Orders
+GROUP BY DATEPART(MONTH, OrderDate)
 
 -- 09.3 [C] For each order, CreationTime shown as:
 --          - day/month/4-digit year, like 20/01/2025
 --          - short month name + year, like Jan 2025
 --          - a date with the time removed, done two ways (CAST and CONVERT)
 --          - the first day of its month
-
+SELECT
+  FORMAT(CreationTime, 'dd/MM/yyyy'),
+  CONCAT(FORMAT(CreationTime, 'MMM'), ' ', DATEPART(YEAR, CreationTime)),
+  CAST(CreationTime AS DATE),
+  CONVERT(DATE, CreationTime),
+  CAST(DATETRUNC(MONTH, CreationTime) AS DATE)
+FROM Sales.Orders
 
 -- 09.4 [C] No table. Show:
 --          - the current date and time like 2026-12-04 17:05 (24-hour)
 --          - the current time like 05:05 PM (12-hour)
 --          - the number 1234567.891 as 1,234,567.89
 --          - the number 0.4567 as a percentage
-
+SELECT
+  FORMAT(GETDATE(), 'yyyy-MM-dd HH:mm'),
+  FORMAT(GETDATE(), 'HH:MM tt'), -- i almost forgot. Though im not sure whats the correct letter for am/pm
+  CONVERT(numeric, 1234567.891)
+  -- I FORGOT IDK
+  -- I FORGOT ALSO
 
 -- 09.5 [B] Number of orders per month, showing the month NAME, sorted in
 --          calendar order (January first), not alphabetically.
-
+SELECT
+  DATENAME(MONTH, OrderDate),
+  COUNT(DATENAME(MONTH, OrderDate)) AS monthly_orders
+FROM Sales.Orders
+GROUP BY DATEPART(MONTH, OrderDate), DATENAME(MONTH, OrderDate) --grouping the two of them wont do harm since they are the same
+ORDER BY DATEPART(MONTH, OrderDate)
 
 -- 09.6 [B] Orders that SHIPPED in the last 7 days of their month (use ShipDate).
 --          Must work for any month length.
-
+SELECT
+  *
+FROM Sales.Orders
+WHERE DATEDIFF(DAY, ShipDate, DATETRUNC(MONTH, DATEADD(MONTH, 1, ShipDate))) <= 7 AND OrderStatus LIKE 'Shipped'
 
 -- 09.7 [B] Each employee's age in years.
 --          [E] In a comment: why can DATEDIFF(year, ...) give an age one year
 --          too high, and when? (Optional extra: make it exact.)
+SELECT
+  DATEDIFF(YEAR, BirthDate, GETDATE()) AS employee_age
+FROM Sales.Employees
 
+-- to be continued
+
+SELECT *
+FROM Sales.Employees
 
 -- 09.8 [B] No table. Check these 4 strings: '2026-02-28', '2026-02-30',
 --          '2026-13-01', '20261204'. Show each string, whether it's a valid
