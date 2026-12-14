@@ -1,7 +1,7 @@
 # Data Manipulation Language (DML) | IUD
 
 ## INSERT INTO
-Insert values into a table
+Insert values into a table. __Remember that YOU CAN USE SELECT__
 __Note: num. of columns = the num. of values to be inserted__
 
 ```
@@ -21,7 +21,7 @@ FROM customers
 
 ## UPDATE
 
-Updates existing values inside a table
+Updates existing values inside a table. __Remember to use SET and WHERE__
 ```
 UPDATE table_name
 SET column1 = value,
@@ -30,14 +30,14 @@ WHERE condition --optional so that you don't delete all rows
 ```
 
 ## DELETE FROM
-Deletes values inside table
+Iterates through each row and deletes based on condition. Can use without WHERE clause. 
 ```
 DELETE FROM table_name
 WHERE condition
 ```
 
 ## TRUNCATE
-Deletes all values inside table w/o deleting table
+Deletes all values inside table w/o deleting table. If you need to delete all rows inside a table, use TRUNCATE as it is faster.
 ```
 TRUNCATE TABLE table_name
 ```

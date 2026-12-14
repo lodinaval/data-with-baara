@@ -80,9 +80,9 @@ ORDER BY COUNT(*) DESC
 --          product_name text up to 100 characters, required
 --          added_on     date, optional
 CREATE TABLE bench_products(
-    product_id integer NOT NULL PRIMARY KEY,
-    product_name VARCHAR(100) NOT NULL,
-    added_on DATE
+  product_id integer NOT NULL PRIMARY KEY,
+  product_name VARCHAR(100) NOT NULL,
+  added_on DATE
 )
 
 -- 02.2 [C] Add a column category (text up to 50 characters, optional).
@@ -91,80 +91,152 @@ ALTER TABLE bench_products
 ADD category VARCHAR(50)
 
 ALTER TABLE bench_products
-DROP added_on
+DROP COLUMN added_on
 
 -- 02.3 [B] Add a column price that stores money amounts with exactly
 --          2 decimal places.
 ALTER TABLE bench_products
-ADD price NUMERIC(2)
-
+ADD price NUMERIC(10, 2)
 
 -- =============================================================================
--- MODULE 03 | DML | MyDatabase                                     time: ___
+-- MODULE 03 | DML | MyDatabase                                     time: 20
 -- Needs bench_products from Module 02, including the price column.
 -- =============================================================================
 
 -- 03.1 [C] Insert 3 products (product_id 1, 2, 3) in a single statement.
 --          One of them has no category.
+INSERT INTO bench_products(product_id, product_name, category)
+VALUES (1, 'bencher', 'cologne'),(2, 'towel', 'groom kit'),(3, 'test3', NULL)
 
+-- i forgot to add categories but fixed it now
 
 -- 03.2 [C] In one statement, copy every row of customers into bench_products:
 --          product_id = the customer's id + 1000, product_name = first_name,
 --          category = 'from_customers', price = 10.00
 
+-- nearly forget select statements can be used in INSERT
+INSERT INTO bench_products(product_id, product_name, category, price)
+SELECT
+  c.id + 1000,
+  c.first_name,
+  'from_customers',
+  10.00
+FROM dbo.customers as c
 
 -- 03.3 [C] For products with product_id above 1000: raise price by 10% and set
 --          category to 'migrated', in one statement.
 --          Then give every product that has no category the category 'unknown'.
 
+-- I coulda used price * 1.1 instead. Also forgot how to use WHERE here
+UPDATE bench_products
+  SET category = 'migrated',
+  price = price + price * 0.1
+  WHERE product_id > 1000
+
+-- Just to make sure i added the OR but the goal is just NULL
+UPDATE bench_products
+  SET category = 'unknown'
+  WHERE category IS NULL OR category = ''
 
 -- 03.4 [B] Delete only the products with product_id above 1000.
 --          Then empty the table using the fastest method.
 --          Then remove the table itself.
+DELETE FROM bench_products
+WHERE product_id > 1000
 
+TRUNCATE TABLE bench_products
+DROP TABLE bench_products
 
 -- 03.5 [E] DELETE vs TRUNCATE vs DROP: one line each on what it removes and
 --          when you'd pick it.
-
+-- DELETE iterates through each row and deletes based on condition or the entire rows in the table. But SLOWER than TRUNC
+-- TRUNCATE useful for deleting all rows in the table. Faster than DELETE. Takes no condition
+-- DROP deletes all the table schema, indexes, columns, etc. Used for removing the table completely.  
 
 
 -- =============================================================================
--- MODULE 04 | FILTERING | MyDatabase                               time: ___
+-- MODULE 04 | FILTERING | MyDatabase                               time: 10
 -- =============================================================================
 
 -- 04.1 [C] Customers not from Germany with a score from 0 to 750, both ends
 --          included. Write it twice: once with BETWEEN, once without.
 
+-- I forgot to add the country not Germany hehe
+SELECT *
+FROM customers
+WHERE (score >= 0 AND score <= 750) AND country != 'Germany'
+
+SELECT *
+FROM customers
+WHERE (score BETWEEN 0 AND 750) AND country != 'Germany'
 
 -- 04.2 [C] Customers whose first name has 'r' as the second-to-last letter.
-
+SELECT *
+FROM customers
+WHERE first_name LIKE '%r_'
+-- Sureball
 
 -- 04.3 [B] Customers from the USA with a score above 500, plus any customer
 --          with a score below 400, but never anyone from Germany.
 
+-- I couldnt understand the problem clearly.
+SELECT *
+FROM customers
+WHERE (country = 'USA' AND score > 500) OR score < 400 AND country != 'Germany'
 
 -- 04.4 [E] Does  WHERE country <> 'Germany'  return customers whose country
 --          is NULL? Why or why not?
-
+-- No it doesnt. Because NULL isnt a value that is comparable. 
+-- If you want to return countries whose value is NULL use country IS NULL
 
 
 -- =============================================================================
--- MODULE 05 | JOINS | MyDatabase (05.1-05.4), SalesDB (05.5)       time: ___
+-- MODULE 05 | JOINS | MyDatabase (05.1-05.4), SalesDB (05.5)       time: 20
 -- =============================================================================
+
+-- to check tables
+SELECT * FROM customers
+SELECT * FROM orders
 
 -- 05.1 [C] Every order with its customer's first name. Keep orders whose
 --          customer doesn't exist. Use LEFT JOIN.
 
+-- I initially got this wrong because I misread the problem lol.
+USE MyDatabase
+SELECT *
+FROM orders as o
+LEFT JOIN customers as c
+ON c.id = o.customer_id
+
+
 
 -- 05.2 [C] Customers who have never placed an order.
+
+-- I initially did INNER JOIN but i realized that itll never output customers without an order,
+-- since it doesn't allow NULL values. LEFT or FULL joins are good but LEFT is most appropriate
+SELECT * FROM customers as c
+LEFT JOIN orders as o
+ON c.id = o.customer_id
+WHERE o.order_id IS NULL
 
 
 -- 05.3 [C] In one query: customers without orders AND orders without customers.
 
+-- Went with a full join because we want to see both. Then i just added
+-- IS NULL on and OR condition. Though I had to experiment with the JOINS before
+-- finding out FULL Join is the most appropriate
+SELECT * FROM customers as c
+FULL JOIN orders as o
+ON c.id = o.customer_id
+WHERE o.order_id IS NULL OR c.id IS NULL
 
 -- 05.4 [B] Prove with a single number how many rows a CROSS JOIN of customers
 --          and orders produces. In a comment, give the formula.
+-- Itll output 20. Rows of Left Table * Rows of Right Table
 
+-- I also created a query to double check. I did this after answering how many will output.
+SELECT COUNT(*) FROM customers as c
+CROSS JOIN orders as o
 
 -- 05.5 [B] SalesDB. For every order: OrderID, customer full name, product name,
 --          product price, salesperson full name, Sales, and a column with
@@ -174,21 +246,99 @@ ADD price NUMERIC(2)
 --          switch every join to INNER JOIN? Could it with different data?
 --          Up or down, and why?
 
+-- The row count will not change because INNER JOINs depend on the keys used to join tables.
+-- If either key is NULL on the L/R table, or there is no match, it wont include it. In this data, all JOINS
+-- between Order and each dim table had matching valid keys. So it didnt remove any rows.
+-- On diff. data, for example if there is a valid OrderID but NULL customerID, then the
+-- number of rows WILL change. Down since it removes.
 
+-- I initially got it wrong because I got confused by the 'Keep an order even if its customer, product or salesperson is missing.'
+-- So I thought that even NULL OrderIDs count. Its like Order is the fact table and everything
+-- else is a dim table. Since all OrderIDs that are NOT NULL have complete keys that pair in the JOINS,
+-- An Inner JOIN wont change the rows.
+
+USE SalesDB
+SELECT 
+  o.OrderID,
+  CONCAT(c.FirstName, ' ', c.LastName) AS CustomerFullName,
+  p.Product,
+  p.Price,
+  CONCAT(e.FirstName, ' ', e.LastName) AS SalesPersonFullName,
+  o.Sales,
+  p.Price * o.Quantity AS Product_Price_Quantity
+FROM Sales.Orders as o
+FULL JOIN Sales.Customers as c
+ON c.CustomerID = o.CustomerID
+FULL JOIN Sales.Employees as e
+ON e.EmployeeID = o.SalesPersonID
+FULL JOIN Sales.Products as p
+ON p.ProductID = o.ProductID
+WHERE OrderID is NOT NULL
 
 -- =============================================================================
 -- MODULE 06 | SET OPERATORS | SalesDB                              time: ___
 -- =============================================================================
 
+
+-- Check
+USE SalesDB
+SELECT * FROM Sales.Customers
+SELECT * FROM Sales.Employees
+
 -- 06.1 [C] First and last names of all customers and employees in one list,
 --          duplicates kept, plus a column saying 'Customer' or 'Employee'.
 
+-- For duplicates kept, it has to be union all
+SELECT 
+  c.FirstName AS 'FirstName',
+  c.LastName AS 'LastName',
+  'Customer' AS 'Type'
+FROM Sales.Customers as c
+UNION ALL
+SELECT
+  e.FirstName,
+  e.LastName,
+  'Employee'
+FROM Sales.Employees as e
 
 -- 06.2 [C] People (first + last name) who are employees but not customers.
 --          Then, separately, people who are both.
 --          [E] In a comment: Mary has a NULL last name in both tables. Is she
 --          in your "both" result? Would a JOIN ON FirstName and LastName match
 --          her? Explain the difference.
+
+
+-- this one gets employees who are not customers. I kinda cheated here cause
+-- I completely forgot about EXCEPT set operator
+USE SalesDB
+SELECT
+  e.FirstName,
+  e.LastName
+FROM Sales.Employees as e
+EXCEPT
+SELECT 
+  c.FirstName AS 'FirstName',
+  c.LastName AS 'LastName'
+FROM Sales.Customers as c
+
+-- this one gets employees who are both
+SELECT 
+  c.FirstName AS 'FirstName',
+  c.LastName AS 'LastName'
+FROM Sales.Customers as c
+INTERSECT
+SELECT
+  e.FirstName,
+  e.LastName
+FROM Sales.Employees as e
+
+-- Yes she is in both result because Mary is matched on the first_name on both employees and customers.
+-- It would match the first_name because it is a valid string 'Mary'. However, the last name
+-- of Mary is NULL which isn't matchable. The JOIN would fail on last_name
+-- JOINS append data horizontally. While SET operators append vertically.
+-- IF an entry is a NULL in SET operators, it will be ignored and squished,
+-- making the data incorrectly arranged.
+
 
 
 -- 06.3 [B] OrderID, ProductID, CustomerID and Sales from Orders and
@@ -198,33 +348,75 @@ ADD price NUMERIC(2)
 --          UNION remove more duplicates or fewer? Why?
 
 
+-- I had trouble with this one. Got stuck 25mins. I got stuck because i didnt 
+-- check the data in Orders first.
+
+
+-- UNION has 12 rows, UNION ALL has 20 rows. Because UNION returns DISTINCT
+-- rows from both tables whereas, UNION ALL includes duplicates
+-- fewer since adding another source table column will ensure that they
+-- are distinct and make it not a duplicate.
+SELECT
+  o.OrderID,
+  o.ProductID,
+  o.CustomerID,
+  o.Sales
+FROM Sales.Orders as o
+UNION
+SELECT
+  OrderID,
+  ProductID,
+  CustomerID,
+  Sales
+FROM Sales.OrdersArchive
+
+
+
 -- 06.4 [E] What must match between the two SELECTs in a set operation, and
 --          where do the result's column names come from?
-
+-- The number of columns and data types must match. The name comes from the first
+-- select query used. Careful with the arrangement of columns.
 
 
 -- =============================================================================
 -- MODULE 07 | STRING FUNCTIONS | MyDatabase (07.1-07.2), no table (07.3-07.4)
---                                                                  time: ___
+--                                                                  time: 25
 -- =============================================================================
 
 -- 07.1 [C] One column per customer formatted like:  MARIA (Germany)
 --          (first name in uppercase, country in brackets, no stray spaces)
-
+USE MyDatabase
+SELECT
+  TRIM(CONCAT(UPPER(first_name), ' (', country, ')'))
+FROM customers
 
 -- 07.2 [C] Customers whose first name has spaces at the start or end.
 --          Show the name, its length, and its length after cleaning.
-
+SELECT
+  first_name,
+  LEN(first_name) AS name_len,
+  LEN(TRIM(first_name)) clean_name_len
+FROM customers
+WHERE DATALENGTH(first_name) != DATALENGTH(TRIM(first_name))
 
 -- 07.3 [B] From the text '2026-12-04_sales_report.csv' return three columns:
 --          the date part, the extension (csv), and the middle part (sales_report).
 --          The middle-part expression must still work if the middle text gets
 --          longer or shorter.
+SELECT
+  SUBSTRING('2026-12-04_sales_report.csv', 1, 10), --keep in mind 1, is the first char in the str not 0
+  SUBSTRING('2026-12-04_sales_report.csv', 25, 3),
+  SUBSTRING('2026-12-04_sales_report.csv', 12, LEN('2026-12-04_sales_report.csv') - 15) -- sales_report
+  
 
 
 -- 07.4 [B] Turn that same text into '20261204salesreport.parquet' in one expression.
-
-
+SELECT
+  CONCAT(
+  REPLACE(SUBSTRING('2026-12-04_sales_report.csv', 1, 10), '-', ''), --20261204
+  REPLACE(SUBSTRING('2026-12-04_sales_report.csv', 12, LEN('2026-12-04_sales_report.csv') - 15), '_', ''), --salesreport
+  '.parquet'
+  )
 
 -- =============================================================================
 -- MODULE 08 | NUMBER FUNCTIONS | no table, MyDatabase for 08.2    time: ___
