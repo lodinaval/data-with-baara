@@ -2,7 +2,7 @@
 Used to filter data by iterating through each row.
 
 ## Comparison Operators
-Uses comparison operators to compare two things \
+Uses comparison operators to compare two things
 
 
 | Symbol | Use |

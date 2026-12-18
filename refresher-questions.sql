@@ -436,7 +436,7 @@ FROM orders
 
 
 -- =============================================================================
--- MODULE 09-10 | DATE & TIME (files 09, 10a-10d) | SalesDB          time: ___
+-- MODULE 09-10 | DATE & TIME (files 09, 10a-10d) | SalesDB          time: 40
 -- =============================================================================
 
 -- 09.1 [C] For each order: OrderID, OrderDate, year, month number, month name,
@@ -458,20 +458,24 @@ SELECT
   OrderID,
   OrderDate,
   ShipDate,
-  DATEDIFF(DAY, OrderDate, ShipDate) AS days_between_orderring_and_shipping
+  DATEDIFF(DAY, OrderDate, ShipDate) AS days_between_ordering_and_shipping
 FROM Sales.Orders
 
+
+-- i got this wrong initially because I didnt read shipdate
 SELECT
   DATEPART(MONTH, OrderDate) AS month,
-  AVG(DATEPART(DAY, OrderDate)) AS avg_orders_per_month
+  CAST(AVG(CAST(DATEDIFF(DAY, OrderDate, ShipDate) AS NUMERIC(10,2))) AS NUMERIC(10,2)) AS avg_shipping_days
 FROM Sales.Orders
 GROUP BY DATEPART(MONTH, OrderDate)
+ORDER BY DATEPART(MONTH, OrderDate)
 
 -- 09.3 [C] For each order, CreationTime shown as:
 --          - day/month/4-digit year, like 20/01/2025
 --          - short month name + year, like Jan 2025
 --          - a date with the time removed, done two ways (CAST and CONVERT)
 --          - the first day of its month
+
 SELECT
   FORMAT(CreationTime, 'dd/MM/yyyy'),
   CONCAT(FORMAT(CreationTime, 'MMM'), ' ', DATEPART(YEAR, CreationTime)),
@@ -485,15 +489,18 @@ FROM Sales.Orders
 --          - the current time like 05:05 PM (12-hour)
 --          - the number 1234567.891 as 1,234,567.89
 --          - the number 0.4567 as a percentage
+
+-- INCOMPLETE
 SELECT
   FORMAT(GETDATE(), 'yyyy-MM-dd HH:mm'),
-  FORMAT(GETDATE(), 'HH:MM tt'), -- i almost forgot. Though im not sure whats the correct letter for am/pm
-  CONVERT(numeric, 1234567.891)
-  -- I FORGOT IDK
+  FORMAT(GETDATE(), 'hh:mm tt'), -- i almost forgot. Though im not sure whats the correct letter for am/pm
+  FORMAT(1234567.891, 'N'),
+  FORMAT(0.4567, 'P')
   -- I FORGOT ALSO
 
 -- 09.5 [B] Number of orders per month, showing the month NAME, sorted in
 --          calendar order (January first), not alphabetically.
+USE SalesDB
 SELECT
   DATENAME(MONTH, OrderDate),
   COUNT(DATENAME(MONTH, OrderDate)) AS monthly_orders
@@ -506,7 +513,7 @@ ORDER BY DATEPART(MONTH, OrderDate)
 SELECT
   *
 FROM Sales.Orders
-WHERE DATEDIFF(DAY, ShipDate, DATETRUNC(MONTH, DATEADD(MONTH, 1, ShipDate))) <= 7 AND OrderStatus LIKE 'Shipped'
+WHERE DATEDIFF(DAY, ShipDate, DATETRUNC(MONTH, DATEADD(MONTH, 1, ShipDate))) <= 7
 
 -- 09.7 [B] Each employee's age in years.
 --          [E] In a comment: why can DATEDIFF(year, ...) give an age one year
@@ -514,98 +521,208 @@ WHERE DATEDIFF(DAY, ShipDate, DATETRUNC(MONTH, DATEADD(MONTH, 1, ShipDate))) <= 
 SELECT
   DATEDIFF(YEAR, BirthDate, GETDATE()) AS employee_age
 FROM Sales.Employees
+-- For example, my birthday is 02/21/2003. I am 23 years old. If i get the datediff
+-- of 2026 - 2003 = 23. But let's say the date is January 2027.
+-- 2027 - 2003 = 24. So it adds a year.
 
--- to be continued
-
-SELECT *
+SELECT
+  DATEDIFF(DAY, BirthDate, GETDATE())/365 AS employee_age
 FROM Sales.Employees
+WHERE DATEDIFF(DAY, BirthDate, GETDATE()) > 365
+
 
 -- 09.8 [B] No table. Check these 4 strings: '2026-02-28', '2026-02-30',
 --          '2026-13-01', '20261204'. Show each string, whether it's a valid
 --          date, and its value as a DATE (NULL when invalid).
 --          Before running it, write your prediction in a comment.
+-- Predictions: 1st valid date, 2026-02-28. 2nd is a valid date but value as a DATE ins invalid so NULL
+-- 3rd is valid date format but INVALID so NULL. 4th isnt a valid date, it is a STRING
 
-
-
+SELECT
+  ISDATE('2026-02-28'),
+  ISDATE('2026-02-30'),
+  ISDATE('2026-13-01'),
+  ISDATE('20261204')
 -- =============================================================================
--- MODULE 11 | NULL FUNCTIONS | SalesDB (11.5-11.6 no table)       time: ___
+-- MODULE 11 | NULL FUNCTIONS | SalesDB (11.5-11.6 no table)       time: 11:50 start. 12.20 end
 -- =============================================================================
 
 -- 11.1 [C] Each customer's full name in one column. LastName can be NULL;
 --          when it is, there must be no trailing space.
 
+--Ill get back to this for now i skip.
+SELECT
+  TRIM(FirstName + ' ' + COALESCE(LastName, '')) AS full_name,
+  DATALENGTH(TRIM(FirstName + ' ' + COALESCE(LastName, ''))) AS len
+FROM Sales.Customers
 
 -- 11.2 [C] Average Score two ways in the same query: ignoring missing scores,
 --          and counting missing scores as 0.
 --          [E] In a comment: when would you use each?
+SELECT 
+  AVG(Score) AS avg_score_with_null,
+  AVG(COALESCE(Score, 0)) AS avg_score_without_null
+FROM Sales.Customers
 
+-- AVG(Score) for customers with missing scores. Whereas, AVG(COALESCE) for to include
+-- customers with missing scores by replacing NULL with 0.
 
 -- 11.3 [C] Sales per unit (Sales divided by Quantity) for each order, written
 --          so it can never fail on a zero Quantity.
+SELECT
+  Sales/NULLIF(Quantity, 0) AS sales_per_unit
+FROM Sales.Orders
 
+-- I made NULL if quantity is 0 so that it wont fail.
 
 -- 11.4 [B] Customers sorted by Score from highest to lowest, with missing
 --          scores at the TOP.
 
+-- idk how
+SELECT 
+  CustomerID,
+  COALESCE(Score, 999)
+FROM Sales.Customers
+ORDER BY COALESCE(Score, 999) DESC
 
 -- 11.5 [B] No table. Build these 5 values inside your query:
 --          NULL, '', '   ', 'Bikes', '  Bikes '
 --          Show each value, its length in bytes, and a cleaned value where
 --          NULL, empty and blank all become 'unknown' and real values lose
 --          their surrounding spaces.
-
+SELECT 
+  v.raw_values,
+  DATALENGTH(v.raw_values) AS len,
+  COALESCE(NULLIF(TRIM(v.raw_values), ''), 'unknown') AS clean_values
+FROM(VALUES
+  (NULL),
+  (''),
+  ('   '),
+  ('Bikes'),
+  ('  Bikes ')
+) AS v(raw_values);
 
 -- 11.6 [E] What do  Score = NULL,  NULL + 10  and  'abc' + NULL  return?
 --          Why does  WHERE Score = NULL  return no rows?
 
+-- NULL + a value is NULL.  abc + NULL is NULL, Score = NULL doesnt evaluate to
+-- TRUE or FALSE so no rows are returned.
 
 
 -- =============================================================================
--- MODULE 12 | CASE | SalesDB                                       time: ___
+-- MODULE 12 | CASE | SalesDB                                       time: 14:59 start 16:16 end
 -- =============================================================================
 
 -- 12.1 [C] Label each order's Sales: 'High' (60 or more), 'Medium' (30-59),
 --          'Low' (under 30). Then the number of orders and total sales per
 --          label, highest total first.
 
+SELECT
+  CASE
+    WHEN Sales >= 60 THEN 'High'
+    WHEN Sales < 60 AND Sales >= 30 THEN 'Medium'
+    ELSE 'Low'
+  END AS label,
+  COUNT(Sales) AS num_of_orders_per_label,
+  SUM(Sales) AS total_sales_per_label
+FROM Sales.Orders
+GROUP BY 
+  CASE
+    WHEN Sales >= 60 THEN 'High'
+    WHEN Sales < 60 AND Sales >= 30 THEN 'Medium'
+    ELSE 'Low'
+  END
+ORDER BY SUM(Sales) DESC
 
 -- 12.2 [C] Map Country: Germany -> 'EU', USA -> 'NA', anything else -> 'Other'.
 --          Use the short CASE form.
-
-
+SELECT
+  Country,
+  CASE Country
+    WHEN 'Germany' THEN 'EU'
+    WHEN 'USA' THEN 'NA'
+    ELSE 'Other'
+  END
+FROM Sales.Customers
 -- 12.3 [C] One row per customer who has orders: total orders, plus one column per OrderStatus
 --          value counting that customer's orders with that status.
 --          (Check which status values exist first.)
 
+-- I spent 20 minutes cannot get over the logic on how to use CASE WHEN here. I tried it in GROUP BY
+-- but cant get it t o work
+SELECT
+  CustomerID,
+  COUNT(*) as total_orders,
+  COUNT(
+    CASE 
+      WHEN OrderStatus LIKE 'Shipped' THEN 1
+    END
+  ) AS total_shipped_orders,
+  COUNT(
+    CASE 
+      WHEN OrderStatus LIKE 'Delivered' THEN 1
+    END
+  ) AS total_delivered_orders
+FROM Sales.Orders
+GROUP BY CustomerID
 
 -- 12.4 [B] Customers sorted with USA first, then Germany, then everyone else;
 --          inside each group, highest Score first.
 
+SELECT
+  *
+FROM Sales.Customers
+ORDER BY 
+  CASE 
+    WHEN Country LIKE 'USA' THEN 1
+    WHEN Country LIKE 'Germany' THEN 2
+    ELSE 3
+  END, Score DESC
 
 -- 12.5 [E] Given  CASE WHEN Sales > 20 THEN 'Medium' WHEN Sales > 50 THEN 'High'
 --          ELSE 'Low' END , what label does Sales = 80 get, and why?
 --          What does a CASE return when nothing matches and there's no ELSE?
-
+-- It returns 'Medium' first since it is the first  CASE statement.
+-- It returns NULL since there are no matching cases.
 
 
 -- =============================================================================
--- MODULE 13 | AGGREGATE FUNCTIONS | SalesDB                        time: ___
+-- MODULE 13 | AGGREGATE FUNCTIONS | SalesDB                        time: 16:30 start 14:46 end
 -- (SalesDB on purpose: MyDatabase has too few rows to expose mistakes here.)
 -- =============================================================================
 
 -- 13.1 [C] Per customer: number of orders, total sales, average sales,
 --          first order date and last order date.
-
+SELECT
+  CustomerID,
+  COUNT(*) AS num_of_orders,
+  SUM(Sales) AS total_sales,
+  CAST(AVG(CAST(Sales AS NUMERIC(10,2))) AS NUMERIC(10,2)) AS avg_sales,
+  MIN(OrderDate) AS first_order_date,
+  MAX(OrderDate) AS last_order_date
+FROM Sales.Orders
+GROUP BY CustomerID
 
 -- 13.2 [B] One row: total customers, customers with a score, customers without
 --          a score, and the number of different countries. No WHERE clause.
-
+SELECT
+  COUNT(*) AS total_customers,
+  COUNT(Score) AS customers_with_score,
+  COUNT(*) - COUNT(Score) AS customers_without_score,
+  COUNT(DISTINCT Country) AS num_of_diff_countries
+FROM Sales.Customers
 
 -- 13.3 [B] Per product: number of orders and average Sales rounded to
 --          1 decimal, only for products with more than one order.
 --          Make sure the average actually keeps its decimals: check one
 --          product by hand.
-
+SELECT
+  ProductID,
+  COUNT(*) AS num_of_orders,
+  CAST((AVG(CAST(Sales AS NUMERIC(10,2)))) AS NUMERIC(10,1))
+FROM Sales.Orders
+GROUP BY ProductID
+HAVING COUNT(*) > 1
 
 
 -- =============================================================================
