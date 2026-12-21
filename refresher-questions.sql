@@ -726,23 +726,41 @@ HAVING COUNT(*) > 1
 
 
 -- =============================================================================
--- MODULE 14 | WINDOW BASICS | SalesDB                              time: ___
+-- MODULE 14 | WINDOW BASICS | SalesDB                              time: 16:46 start 16:56 end
 -- =============================================================================
 
 -- 14.1 [C] Each order's details plus: total sales of all orders, total sales of
 --          its product, and total sales of its product + OrderStatus combination.
-
+SELECT
+  *,
+  SUM(Sales) OVER() total_sales,
+  SUM(SALES) OVER(PARTITION BY ProductID) total_sales_by_product,
+  SUM(Sales) OVER(PARTITION BY ProductID, OrderStatus) total_sales_by_product_and_order_status
+FROM Sales.Orders
 
 -- 14.2 [C] Running total of Sales per OrderStatus, in OrderDate order.
-
+SELECT
+  Sales,
+  OrderStatus,
+  OrderDate,
+  SUM(Sales) OVER(PARTITION BY OrderStatus ORDER BY OrderDate) AS total_sales_per_order_status
+FROM Sales.Orders
 
 -- 14.3 [C] For each order: the sum of Sales of the previous order, itself and
 --          the next order, within its OrderStatus, in OrderDate order.
-
+SELECT
+  Sales,
+  SUM(Sales) OVER(PARTITION BY OrderStatus ORDER BY OrderDate ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING)
+FROM Sales.Orders
 
 -- 14.4 [B] Customers ranked by total sales (highest = 1), using GROUP BY and a
 --          window function in the same query.
-
+SELECT
+  CustomerID,
+  SUM(Sales) AS total_sales,
+  RANK() OVER(ORDER BY SUM(Sales) DESC) AS rank
+FROM Sales.Orders
+GROUP BY CustomerID
 
 -- 14.5 [E] (a) You write  SUM(Sales) OVER (PARTITION BY OrderStatus ORDER BY OrderDate)
 --              with no frame. Which frame does SQL Server use, and when would
@@ -750,36 +768,84 @@ HAVING COUNT(*) > 1
 --          (b) Why can't a window function go in WHERE, and how do you filter
 --              on one anyway?
 
-
+-- a: Uses default frame ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW since ORDER BY is used.
+-- It would give a diff. result when you specify a diff. ROWS frame other than UNBOUNDED PRECEDING and CURRENT ROW.
+-- b: Window functions only work on SELECT and GROUP by clauses. Filter by
+-- putting the window function in a subquery and using WHERE clause on it.
 
 -- =============================================================================
--- MODULE 15 | WINDOW AGGREGATIONS | SalesDB                        time: ___
+-- MODULE 15 | WINDOW AGGREGATIONS | SalesDB                        time: 17:03 start 17:31 end
 -- =============================================================================
 
 -- 15.1 [C] Each order with: the total number of orders, and the number of
 --          orders by the same customer.
-
+SELECT
+  *,
+  COUNT(*) OVER() total_orders,
+  COUNT(*) OVER(PARTITION BY CustomerID) AS orders_per_customer
+FROM Sales.Orders
 
 -- 15.2 [C] Each order's share of total sales as a percentage with 2 decimals.
 --          Check that it isn't 0 for every row.
-
-
+SELECT
+  OrderID,
+  Sales,
+  CAST(ROUND(CAST(Sales AS NUMERIC(10,2))/SUM(CAST(Sales AS NUMERIC(10,2))) OVER() * 100, 2) AS NUMERIC(10,2)) sales_to_part
+FROM Sales.Orders
+WHERE Sales != 0
 -- 15.3 [C] Orders whose Sales are above the average Sales of their product.
 
-
+SELECT * FROM(
+  SELECT
+    OrderID,
+    Sales,
+    AVG(Sales) OVER(PARTITION BY ProductID) avg_sales
+  FROM Sales.Orders
+)t WHERE Sales > avg_sales
 -- 15.4 [B] In OrdersArchive: every OrderID that appears more than once, and how
 --          many times. One row per OrderID. Solve it with a window function.
 --          [E] In a comment: which approach would you use in production, and why?
 
 
+-- WINDOW FUNCTION VERSION
+SELECT * FROM (
+  SELECT
+    DISTINCT OrderID,
+    COUNT(*) OVER(PARTITION BY OrderID) order_count
+  FROM Sales.OrdersArchive
+)t WHERE order_count > 1
+
+-- GROUP BY VERSION
+SELECT
+  OrderID,
+  COUNT(*) order_count
+FROM Sales.OrdersArchive
+GROUP BY OrderID
+HAVING COUNT(*) > 1
+
+-- In prod, I'd use GROUP BY and HAVING as that is 2 operations compared to WINDOW FUNCTION
+-- which I have to aggregate using COUNT then collapse it further using DISTINCT.
+
 -- 15.5 [B] Moving average of Sales per product over the current order and the
 --          2 before it, in OrderDate order.
-
+SELECT
+  Sales,
+  OrderDate,
+  AVG(CAST(Sales AS NUMERIC(10,2))) OVER(PARTITION BY ProductID ORDER BY OrderDate ROWS BETWEEN 2 PRECEDING AND CURRENT ROW)
+FROM Sales.Orders
 
 -- 15.6 [B] All employees with: their Salary, the gap to the highest Salary, and
 --          a column saying 'Lowest' for whoever earns the least.
 
-
+SELECT
+  Salary,
+  MAX(Salary) OVER() max_salary,
+  MIN(Salary) OVER() min_salary,
+  MAX(Salary) OVER() - Salary AS gap_to_highest_salary,
+  CASE WHEN Salary = MIN(Salary) OVER() THEN 'Lowest'
+  ELSE NULL
+  END
+FROM Sales.Employees
 
 -- =============================================================================
 -- MODULE 16 | WINDOW RANKING | SalesDB                             time: ___
