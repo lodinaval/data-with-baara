@@ -848,33 +848,94 @@ SELECT
 FROM Sales.Employees
 
 -- =============================================================================
--- MODULE 16 | WINDOW RANKING | SalesDB                             time: ___
+-- MODULE 16 | WINDOW RANKING | SalesDB                             time: 12:38 start 12:50 end
 -- =============================================================================
 
 -- 16.1 [C] Orders ranked by Sales (highest first) with ROW_NUMBER, RANK and
 --          DENSE_RANK side by side.
 --          [E] In a comment: what does each one do with ties?
+USE SalesDB
+SELECT
+  ROW_NUMBER() OVER(ORDER BY Sales DESC) row_number,
+  RANK() OVER(ORDER BY Sales DESC) rank,
+  DENSE_RANK() OVER(ORDER BY Sales DESC) dense_rank,
+  *
+FROM Sales.Orders
 
+-- ROW_NUMBER Doesn't handle ties. RANK handles ties by leaving a gap. DENSE_RANK doesnt leave a gap
 
 -- 16.2 [C] The top 2 orders by Sales for each product.
-
+SELECT
+  *
+FROM(
+  SELECT
+    OrderID,
+    ProductID,
+    Sales,
+    ROW_NUMBER() OVER(PARTITION BY ProductID ORDER BY Sales DESC) rank
+  FROM Sales.Orders
+)t WHERE rank <= 2
 
 -- 16.3 [C] The 2 customers with the lowest total sales.
-
+SELECT
+  *
+FROM(
+  SELECT
+    CustomerID,
+    SUM(Sales) total_sales,
+    ROW_NUMBER() OVER(ORDER BY SUM(Sales) ASC) as rank
+  FROM Sales.Orders
+  GROUP BY CustomerID
+)t WHERE rank <= 2
 
 -- 16.4 [B] OrdersArchive cleaned: exactly one row per OrderID, keeping the row
 --          with the most recent CreationTime.
-
+SELECT *
+FROM (
+  SELECT
+    ROW_NUMBER() OVER(PARTITION BY OrderID ORDER BY CreationTime DESC) num_copies,
+    * 
+  FROM Sales.OrdersArchive
+)t WHERE num_copies = 1
 
 -- 16.5 [B] Orders split into 4 groups by Sales, labelled 'Top', 'Upper',
 --          'Lower', 'Bottom' (highest sales = 'Top').
 --          [E] In a comment: if 10 rows go into 4 groups, how many land in each?
+SELECT
+  CASE bucket
+    WHEN 1 THEN 'Top'
+    WHEN 2 THEN 'Upper'
+    WHEN 3 THEN 'Lower'
+    ELSE 'Bottom'
+  END category,
+  *
+FROM(
+  SELECT
+    NTILE(4) OVER(ORDER BY Sales DESC) bucket,
+    *
+  FROM Sales.Orders
+)t
 
+-- 3,3,2,2
 
 -- 16.6 [B] Products in the top 25% by Price, with each one's position shown as
 --          a percentage like 25%.
-
+SELECT
+  ProductID,
+  Price,
+  CONCAT(percentile * 100, '%') percent_product
+FROM (
+  SELECT
+    ProductID,
+    Price,
+    CUME_DIST() OVER(ORDER BY Price DESC) percentile
+  FROM Sales.Products
+)t WHERE percentile <= 0.25
 
 -- 16.7 [E] You give every OrdersArchive row an ID with
 --          ROW_NUMBER() OVER (ORDER BY OrderID). Running it again gives some
 --          rows different IDs. Why, and how do you make the IDs stable?
+
+-- Because some OrderIDs are the same. ROW number doesnt handle ties, so if there are ties,
+-- it gives it a different number each time. Make the IDs stable through partitioning or
+-- using a different key that is unique
